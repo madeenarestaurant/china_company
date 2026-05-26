@@ -30,8 +30,18 @@ const ProductCard = ({ product }) => {
         <h3 className="text-sm font-semibold text-white mb-1 line-clamp-1">{product.name}</h3>
         
         <div className="flex items-center justify-between">
-          <div className="text-base font-bold text-gold">
-            ${product.price.toFixed(2)}
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-base font-bold text-gold">
+              ${(product.discount > 0 
+                ? (product.discountedPrice || (product.price * (1 - product.discount / 100))) 
+                : product.price
+              ).toFixed(2)}
+            </span>
+            {product.discount > 0 && (
+              <span className="text-[10px] text-white/40 line-through font-normal">
+                ${product.price.toFixed(2)}
+              </span>
+            )}
           </div>
           {product.seasonOffer && (
             <div className="text-[8px] text-green-400 font-medium">
@@ -39,10 +49,6 @@ const ProductCard = ({ product }) => {
             </div>
           )}
         </div>
-        
-        <button className="w-full mt-3 py-1.5 rounded-md border border-gold/20 text-gold text-xs font-medium hover:bg-gold hover:text-black transition-all duration-300">
-          View Details
-        </button>
       </div>
     </motion.div>
   );

@@ -17,7 +17,7 @@ const Footer = () => {
           {/* Company Info */}
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <img src="/logo.jpg" alt="Logo" className="h-12 w-12 object-contain rounded-full border border-gold/50" />
+              <img src="/logo.png" alt="Logo" className="h-12 w-12 object-contain rounded-full border border-gold/50" />
               <div>
                 <h3 className="text-gold font-serif text-lg font-bold">GUANGZHOU QIANGSHI</h3>
                 <p className="text-gold-light/60 text-[10px] tracking-widest uppercase">WHOLESALE EXPORT COMPANY</p>

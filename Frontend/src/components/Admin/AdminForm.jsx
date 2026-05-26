@@ -1,57 +1,121 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import useProductStore from '../../store/useProductStore';
-import { PackagePlus, Upload, X } from 'lucide-react';
+import { PackagePlus, Upload, Edit, X, RefreshCw } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const AdminForm = () => {
-  const { categories, addProduct } = useProductStore();
+  const { categories, addProduct, updateProduct, editingProduct, clearEditingProduct, isLoading } = useProductStore();
   const fileInputRef = useRef(null);
+  
   const [formData, setFormData] = useState({
     name: '',
-    category: categories[0],
+    category: categories[0] || 'Toys & Kids Products',
     price: '',
-    image: '',
+    image: '', // Holds base64 preview or S3 URL
+    imageFile: null, // Holds raw File object for uploads
     seasonOffer: '',
     discount: '',
     isOutOfStock: false,
     quantity: '',
   });
 
+  // Sync state with editingProduct
+  useEffect(() => {
+    if (editingProduct) {
+      setFormData({
+        name: editingProduct.name || '',
+        category: editingProduct.category || categories[0],
+        price: editingProduct.price !== undefined ? editingProduct.price.toString() : '',
+        image: editingProduct.image || '',
+        imageFile: null,
+        seasonOffer: editingProduct.seasonOffer || '',
+        discount: editingProduct.discount !== undefined ? editingProduct.discount.toString() : '',
+        isOutOfStock: editingProduct.isOutOfStock || false,
+        quantity: editingProduct.quantity !== undefined ? editingProduct.quantity.toString() : '',
+      });
+    } else {
+      setFormData({
+        name: '',
+        category: categories[0] || 'Toys & Kids Products',
+        price: '',
+        image: '',
+        imageFile: null,
+        seasonOffer: '',
+        discount: '',
+        isOutOfStock: false,
+        quantity: '',
+      });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }, [editingProduct, categories]);
+
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setFormData({ ...formData, image: reader.result });
+        setFormData({ 
+          ...formData, 
+          image: reader.result, 
+          imageFile: file 
+        });
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.image) {
-      alert('Please upload an image');
+
+    if (!editingProduct && !formData.imageFile) {
+      alert('Please upload an image file');
       return;
     }
-    addProduct({
-      ...formData,
-      price: parseFloat(formData.price),
-      discount: parseInt(formData.discount) || 0,
-      quantity: parseInt(formData.quantity) || 0,
-    });
-    setFormData({
-      name: '',
-      category: categories[0],
-      price: '',
-      image: '',
-      seasonOffer: '',
-      discount: '',
-      isOutOfStock: false,
-      quantity: '',
-    });
-    if (fileInputRef.current) fileInputRef.current.value = '';
+
+    // Use FormData for multipart/form-data upload to backend API
+    const submitData = new FormData();
+    submitData.append('name', formData.name);
+    submitData.append('category', formData.category);
+    submitData.append('price', formData.price);
+    submitData.append('discount', formData.discount || 0);
+    submitData.append('quantity', formData.quantity || 0);
+    submitData.append('seasonOffer', formData.seasonOffer || '');
+    submitData.append('isOutOfStock', formData.isOutOfStock);
+
+    if (formData.imageFile) {
+      submitData.append('image', formData.imageFile);
+    }
+
+    let response;
+    if (editingProduct) {
+      response = await updateProduct(editingProduct._id, submitData);
+    } else {
+      response = await addProduct(submitData);
+    }
+
+    if (response && response.success) {
+      alert(response.message);
+      if (!editingProduct) {
+        // Reset form for next entry
+        setFormData({
+          name: '',
+          category: categories[0] || 'Toys & Kids Products',
+          price: '',
+          image: '',
+          imageFile: null,
+          seasonOffer: '',
+          discount: '',
+          isOutOfStock: false,
+          quantity: '',
+        });
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+    } else {
+      alert(response?.message || 'Action failed. Please try again.');
+    }
   };
+
+  const isEditing = !!editingProduct;
 
   return (
     <motion.div 
@@ -59,11 +123,28 @@ const AdminForm = () => {
       animate={{ opacity: 1, scale: 1 }}
       className="bg-gradient-to-br from-slate-900 to-gray-800 p-4 md:p-5 rounded-xl border border-gold/20 shadow-2xl hover:border-gold/40 transition-all duration-500 max-w-2xl mx-auto"
     >
-      <div className="flex items-center gap-2 mb-4">
-        <div className="p-1.5 bg-gold/10 rounded-lg">
-          <PackagePlus className="w-4 h-4 text-gold" />
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <div className="p-1.5 bg-gold/10 rounded-lg">
+            {isEditing ? (
+              <Edit className="w-4 h-4 text-gold animate-pulse" />
+            ) : (
+              <PackagePlus className="w-4 h-4 text-gold" />
+            )}
+          </div>
+          <h2 className="text-base font-bold text-white tracking-wide uppercase">
+            {isEditing ? `Update Product: ${editingProduct.name}` : 'Add New Product'}
+          </h2>
         </div>
-        <h2 className="text-base font-bold text-white tracking-wide uppercase">Add New Product</h2>
+        {isEditing && (
+          <button 
+            type="button" 
+            onClick={clearEditingProduct}
+            className="text-gray-400 hover:text-white transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-3">
@@ -107,7 +188,9 @@ const AdminForm = () => {
         </div>
 
         <div className="space-y-1">
-          <label className="text-[9px] text-gold uppercase tracking-[0.2em] font-bold">Product Image</label>
+          <label className="text-[9px] text-gold uppercase tracking-[0.2em] font-bold">
+            Product Image {isEditing && <span className="text-[8px] text-gray-500 font-normal">(Optional - upload to change)</span>}
+          </label>
           <div className="relative group">
             <input
               type="file"
@@ -183,12 +266,26 @@ const AdminForm = () => {
           <label htmlFor="outOfStock" className="text-[10px] text-gray-500 font-medium cursor-pointer">Mark as Out of Stock</label>
         </div>
 
-        <button
-          type="submit"
-          className="w-full bg-gold text-black text-xs font-bold py-2.5 rounded-lg hover:bg-gold-light hover:shadow-[0_0_15px_rgba(212,175,55,0.3)] transition-all duration-300 transform active:scale-95 mt-2"
-        >
-          CREATE PRODUCT
-        </button>
+        <div className="flex gap-2 mt-2">
+          {isEditing && (
+            <button
+              type="button"
+              onClick={clearEditingProduct}
+              disabled={isLoading}
+              className="flex-1 bg-white/10 text-white text-xs font-bold py-2.5 rounded-lg hover:bg-white/20 transition-all duration-300 active:scale-95 disabled:opacity-50"
+            >
+              CANCEL EDIT
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="flex-[2] bg-gold text-black text-xs font-bold py-2.5 rounded-lg hover:bg-gold-light hover:shadow-[0_0_15px_rgba(212,175,55,0.3)] transition-all duration-300 transform active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {isLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+            {isEditing ? 'UPDATE PRODUCT' : 'CREATE PRODUCT'}
+          </button>
+        </div>
       </form>
     </motion.div>
   );

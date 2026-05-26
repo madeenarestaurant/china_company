@@ -17,7 +17,7 @@ const CategorySection = ({ title, products }) => {
       <div className="relative">
         <div className="flex gap-6 overflow-x-auto px-4 md:px-8 pb-8 no-scrollbar scroll-smooth">
           {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard key={product._id || product.id} product={product} />
           ))}
         </div>
       </div>
